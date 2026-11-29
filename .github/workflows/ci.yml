@@ -1,0 +1,49 @@
+name: Retail BI CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  retail-pipeline-smoke-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile Python
+        run: python -m compileall -q src
+      - name: Create a small synthetic Excel fixture
+        run: |
+          mkdir -p data/raw
+          python - <<'PY'
+          import pandas as pd
+          rows = [
+              {"InvoiceNo":"536365","StockCode":"85123A","Description":"Test item A","Quantity":6,"InvoiceDate":"2010-12-01 08:26:00","UnitPrice":2.55,"CustomerID":17850,"Country":"United Kingdom"},
+              {"InvoiceNo":"536366","StockCode":"71053","Description":"Test item B","Quantity":2,"InvoiceDate":"2010-12-01 08:28:00","UnitPrice":3.39,"CustomerID":17850,"Country":"United Kingdom"},
+              {"InvoiceNo":"C536367","StockCode":"84029G","Description":"Test return","Quantity":-1,"InvoiceDate":"2010-12-02 09:00:00","UnitPrice":4.25,"CustomerID":17850,"Country":"United Kingdom"},
+              {"InvoiceNo":"536368","StockCode":"22752","Description":"Test item C","Quantity":3,"InvoiceDate":"2010-12-03 10:00:00","UnitPrice":1.25,"CustomerID":None,"Country":"France"},
+          ]
+          pd.DataFrame(rows).to_excel("data/raw/retail_smoke_test.xlsx", index=False)
+          PY
+      - name: Run analytics pipeline
+        run: python src/analyze_retail.py --input data/raw/retail_smoke_test.xlsx --output-dir outputs
+      - name: Verify expected outputs
+        run: |
+          test -s outputs/cleaned_transactions.csv
+          test -s outputs/monthly_kpis.csv
+          test -s outputs/country_kpis.csv
+          test -s outputs/product_kpis.csv
+          test -s outputs/customer_rfm.csv
+          test -s outputs/data_quality.csv
+          test -s outputs/summary.csv
