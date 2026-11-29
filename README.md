@@ -1,35 +1,20 @@
 # Retail Business Intelligence
 
-An end-to-end analytics portfolio project using the **UCI Online Retail** transaction dataset. Demonstrates data quality assessment, exploratory analysis, SQL KPI reporting and a Power BI-ready output layer.
+End-to-end portfolio analysis using the UCI Online Retail dataset.
 
-## Business questions
-- How do sales and order volumes change by month?
-- Which countries, products and customers contribute most to invoice value?
-- What share of rows are cancellations/returns or lack a customer identifier?
-- How concentrated is revenue among top customers?
-- How can recency, frequency and monetary value support descriptive segmentation?
+## Source
+[UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail) · DOI [10.24432/C5BW33](https://doi.org/10.24432/C5BW33) · CC BY 4.0. The dataset contains 541,909 transaction lines from December 2010 to December 2011.
 
-## Dataset
-- Source: [UCI Online Retail](https://archive.ics.uci.edu/dataset/352/online+retail)
-- DOI: [10.24432/C5BW33](https://doi.org/10.24432/C5BW33)
-- Historical period: December 2010–December 2011.
-- Place downloaded workbook at `data/raw/Online Retail.xlsx`.
-
-Invoice line value is **not profit**. Costs, marketing spend and margin are not supplied. Cancellation/return flags are derived from invoice and quantity conventions. Missing customer IDs cannot be attributed to individual customers.
-
-## Run
-```bash
+## Run locally
 pip install -r requirements.txt
 python src/analyze_retail.py --input "data/raw/Online Retail.xlsx" --output-dir outputs
-```
+python src/create_charts.py --input-dir outputs
 
-The pipeline creates cleaned transactions, monthly/country/product aggregates, customer RFM and data-quality outputs from the file you supply. No results are hard-coded.
+## Full analysis on GitHub
+Open Actions and run **Retail BI Full Dataset Analysis**. The workflow downloads the original UCI workbook at run time, executes the pipeline, validates the full row count, creates PNG charts and publishes the artifact `retail-full-dataset-analysis` for 90 days. The raw workbook is not committed to Git.
 
-## Project structure
-- `src/analyze_retail.py` — reproducible cleaning and analysis.
-- `sql/retail_kpi_queries.sql` — SQL KPI examples.
-- `docs/data_dictionary.md` — field definitions and caveats.
-- `docs/dashboard_spec.md` — Power BI dashboard specification.
+## Outputs
+Cleaned transaction lines; monthly, country and product KPI tables; customer RFM; data-quality report; summary; monthly trend, top-country and top-product charts.
 
-## Limitations
-Public historical dataset, not a live retailer deployment. No product costs, campaign exposures, stock levels or customer-contact records; causal retention uplift, profit and campaign ROI cannot be inferred.
+## Metric caveats
+Sales value proxy includes positive-quantity, positive-unit-price lines and excludes cancellation invoices and negative quantities. It is not profit or audited net revenue. RFM is descriptive and uses identified customers only. See docs/dashboard_spec.md.
