@@ -36,8 +36,10 @@ jobs:
           import pandas as pd
           from pathlib import Path
           out=Path("outputs")
-          q=pd.read_csv(out/"data_quality.csv").set_index("count")
-          assert int(q.loc["source_rows","value"]) == 541909, q.to_dict()
+          quality=pd.read_csv(out/"data_quality.csv", index_col=0)
+          summary=pd.read_csv(out/"summary.csv", index_col=0)
+          assert int(quality.loc["source_rows","count"]) == 541909, quality.to_dict()
+          assert int(float(summary.loc["source_rows","value"])) == 541909, summary.to_dict()
           for name in ["cleaned_transactions.csv","monthly_kpis.csv","country_kpis.csv","product_kpis.csv","customer_rfm.csv","data_quality.csv","summary.csv"]:
               assert (out/name).is_file() and (out/name).stat().st_size>0, name
           assert len(pd.read_csv(out/"monthly_kpis.csv")) > 1
