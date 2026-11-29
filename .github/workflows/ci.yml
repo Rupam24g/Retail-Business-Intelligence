@@ -1,4 +1,4 @@
-name: Retail BI CI
+name: Retail BI Full Dataset Analysis
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  retail-pipeline-smoke-test:
+  full-dataset-analysis:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -21,36 +21,37 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-      - name: Compile Python
-        run: python -m compileall -q src
-      - name: Create a small synthetic Excel fixture
+      - name: Download original UCI Online Retail dataset
         run: |
           mkdir -p data/raw
+          curl --fail --location --retry 3 --retry-delay 2 "https://archive.ics.uci.edu/ml/machine-learning-databases/00352/Online%20Retail.xlsx" --output "data/raw/Online Retail.xlsx"
+          test -s "data/raw/Online Retail.xlsx"
+      - name: Run full dataset analysis
+        run: python src/analyze_retail.py --input "data/raw/Online Retail.xlsx" --output-dir outputs
+      - name: Generate dashboard charts
+        run: python src/create_charts.py --input-dir outputs
+      - name: Validate full dataset outputs
+        run: |
           python - <<'PY'
           import pandas as pd
-          rows = [
-              {"InvoiceNo":"536365","StockCode":"85123A","Description":"Test item A","Quantity":6,"InvoiceDate":"2010-12-01 08:26:00","UnitPrice":2.55,"CustomerID":17850,"Country":"United Kingdom"},
-              {"InvoiceNo":"536366","StockCode":"71053","Description":"Test item B","Quantity":2,"InvoiceDate":"2010-12-01 08:28:00","UnitPrice":3.39,"CustomerID":17850,"Country":"United Kingdom"},
-              {"InvoiceNo":"C536367","StockCode":"84029G","Description":"Test return","Quantity":-1,"InvoiceDate":"2010-12-02 09:00:00","UnitPrice":4.25,"CustomerID":17850,"Country":"United Kingdom"},
-              {"InvoiceNo":"536368","StockCode":"22752","Description":"Test item C","Quantity":3,"InvoiceDate":"2010-12-03 10:00:00","UnitPrice":1.25,"CustomerID":None,"Country":"France"},
-          ]
-          pd.DataFrame(rows).to_excel("data/raw/retail_smoke_test.xlsx", index=False)
+          from pathlib import Path
+          out=Path("outputs")
+          q=pd.read_csv(out/"data_quality.csv").set_index("count")
+          assert int(q.loc["source_rows","value"]) == 541909, q.to_dict()
+          for name in ["cleaned_transactions.csv","monthly_kpis.csv","country_kpis.csv","product_kpis.csv","customer_rfm.csv","data_quality.csv","summary.csv"]:
+              assert (out/name).is_file() and (out/name).stat().st_size>0, name
+          assert len(pd.read_csv(out/"monthly_kpis.csv")) > 1
+          assert len(pd.read_csv(out/"country_kpis.csv")) > 1
+          assert len(pd.read_csv(out/"product_kpis.csv")) > 1
+          for name in ["monthly_sales_value_proxy.png","top_countries.png","top_products.png"]:
+              assert (out/"figures"/name).is_file(), name
+          print("Validated complete UCI dataset analysis.")
+          print(pd.read_csv(out/"summary.csv").to_string(index=False))
           PY
-      - name: Run analytics pipeline
-        run: python src/analyze_retail.py --input data/raw/retail_smoke_test.xlsx --output-dir outputs
-      - name: Verify expected outputs
-        run: |
-          test -s outputs/cleaned_transactions.csv
-          test -s outputs/monthly_kpis.csv
-          test -s outputs/country_kpis.csv
-          test -s outputs/product_kpis.csv
-          test -s outputs/customer_rfm.csv
-          test -s outputs/data_quality.csv
-          test -s outputs/summary.csv
-      - name: Upload analysis outputs
+      - name: Upload full analysis outputs
         uses: actions/upload-artifact@v4
         with:
-          name: retail-bi-results
+          name: retail-full-dataset-analysis
           path: outputs/
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 90
